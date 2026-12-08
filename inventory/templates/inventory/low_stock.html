@@ -1,0 +1,123 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:movement_create' %}?type=IN" class="btn btn-primary btn-sm">
+    <i class="bi bi-box-arrow-in-down me-1"></i> Receive stock
+  </a>
+{% endblock %}
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<div class="row g-3 g-xl-4 mb-1">
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-top">
+        <span class="stat-label">At or below reorder</span>
+        <span class="stat-icon amber"><i class="bi bi-exclamation-triangle"></i></span>
+      </div>
+      <div class="stat-value">{{ summary.low_stock_count }}</div>
+      <div class="stat-foot">Active products needing attention</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-top">
+        <span class="stat-label">Out of stock</span>
+        <span class="stat-icon rose"><i class="bi bi-x-circle"></i></span>
+      </div>
+      <div class="stat-value">{{ summary.out_of_stock_count }}</div>
+      <div class="stat-foot {% if summary.out_of_stock_count %}warn{% endif %}">
+        {% if summary.out_of_stock_count %}Cannot fulfil orders for these items{% else %}Nothing is fully depleted{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="stat-card">
+      <div class="stat-top">
+        <span class="stat-label">Units on hand</span>
+        <span class="stat-icon blue"><i class="bi bi-boxes"></i></span>
+      </div>
+      <div class="stat-value">{{ summary.total_units|compact_number }}</div>
+      <div class="stat-foot">Across {{ summary.warehouse_count }} active warehouse{{ summary.warehouse_count|pluralize }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="panel mt-3">
+  <div class="panel-head">
+    <div>
+      <h2>Reorder queue</h2>
+      <p>Reorder levels are product-wide across all warehouses</p>
+    </div>
+    <span class="badge-soft amber">{{ page_obj.paginator.count }} item{{ page_obj.paginator.count|pluralize }}</span>
+  </div>
+
+  {% if products %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Stock level</th>
+            <th class="text-end">On hand</th>
+            <th class="text-end">Reorder at</th>
+            <th class="text-end">Suggested order</th>
+            <th>Supplier</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for product in products %}
+            <tr>
+              <td>
+                <a class="product-cell" href="{% url 'inventory:product_detail' product.pk %}">
+                  <span class="product-avatar"><i class="bi bi-box"></i></span>
+                  <span>
+                    <span class="pname">{{ product.name }}</span>
+                    <span class="psku">{{ product.sku }} · {{ product.category.name }}</span>
+                  </span>
+                </a>
+              </td>
+              <td style="min-width:140px;">
+                {% widthratio product.total_stock product.reorder_level|default:1 100 as pct %}
+                <div class="progress-thin mb-1">
+                  <div class="bar {% if product.total_stock == 0 %}danger{% else %}warn{% endif %}" style="width: {{ pct }}%;"></div>
+                </div>
+                {% if product.total_stock == 0 %}
+                  <span class="badge-soft red"><i class="bi bi-x-circle"></i>Depleted</span>
+                {% else %}
+                  <span class="badge-soft amber"><i class="bi bi-exclamation-triangle"></i>Low</span>
+                {% endif %}
+              </td>
+              <td class="text-end num"><strong>{{ product.total_stock }}</strong> <span class="text-muted">{{ product.unit }}</span></td>
+              <td class="text-end num text-muted">{{ product.reorder_level }}</td>
+              <td class="text-end num">
+                {% if product.total_stock < product.reorder_level %}
+                  <span class="shortage-pill">+{{ product.reorder_level|sub:product.total_stock|floatformat:0 }}</span> <span class="text-muted" style="font-size:.72rem;">{{ product.unit }}</span>
+                {% else %}
+                  <span class="badge-soft slate">At par</span>
+                {% endif %}
+              </td>
+              <td class="text-muted" style="font-size:.8rem;">{{ product.supplier.name|default:"—" }}</td>
+              <td class="text-end">
+                <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}&type=IN&next=product" class="btn btn-primary btn-sm">
+                  <i class="bi bi-box-arrow-in-down me-1"></i>Receive
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "inventory/partials/_pagination.html" %}
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon" style="background:#e7f8f2;color:#0b7f61;"><i class="bi bi-check2-circle"></i></div>
+      <h3>No reorder alerts</h3>
+      <p>Every active product is above its reorder level. Nice work.</p>
+      <a href="{% url 'inventory:product_list' %}" class="btn btn-soft btn-sm">Browse products</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

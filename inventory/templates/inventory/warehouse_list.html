@@ -1,0 +1,67 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:warehouse_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i> Add warehouse</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>All warehouses</h2>
+      <p>{{ warehouses|length }} location{{ warehouses|length|pluralize }} holding stock</p>
+    </div>
+  </div>
+  {% if warehouses %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Warehouse</th>
+            <th>Address</th>
+            <th class="text-end">SKUs</th>
+            <th class="text-end">Units</th>
+            <th class="text-end">Stock value</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for warehouse in warehouses %}
+            <tr>
+              <td>
+                <span class="product-cell">
+                  <span class="product-avatar"><i class="bi bi-building"></i></span>
+                  <span><span class="pname">{{ warehouse.name }}</span><span class="psku">{{ warehouse.code }}</span></span>
+                </span>
+              </td>
+              <td class="text-muted" style="font-size:.8rem;max-width:300px;">{{ warehouse.address|default:"—"|truncatechars:80 }}</td>
+              <td class="text-end num text-muted">{{ warehouse.product_count }}</td>
+              <td class="text-end num">{{ warehouse.stock_units|compact_number }}</td>
+              <td class="text-end num"><strong>{{ warehouse.stock_value|money }}</strong></td>
+              <td>{% if warehouse.is_active %}<span class="badge-soft green">Active</span>{% else %}<span class="badge-soft red">Inactive</span>{% endif %}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <a href="{% url 'inventory:warehouse_update' warehouse.pk %}" class="btn btn-soft btn-icon btn-sm" title="Edit warehouse"><i class="bi bi-pencil"></i></a>
+                  <form method="post" action="{% url 'inventory:warehouse_delete' warehouse.pk %}" data-confirm="Delete warehouse “{{ warehouse.name }}”? Warehouses with stock or history cannot be deleted.">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-soft btn-icon btn-sm" title="Delete warehouse"><i class="bi bi-trash3 text-danger"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-building"></i></div>
+      <h3>No warehouses yet</h3>
+      <p>Add at least one warehouse before recording stock movements.</p>
+      <a href="{% url 'inventory:warehouse_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add warehouse</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,23 @@
+# Keep the build context small and never ship local secrets or data.
+.venv/
+venv/
+.env
+.env.*
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+staticfiles/
+media/
+.git/
+.gitignore
+.dockerignore
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+coverage.xml
+docs/
+node_modules/
+*.log

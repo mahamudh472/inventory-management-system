@@ -1,0 +1,135 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:product_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> Add product
+  </a>
+{% endblock %}
+
+{% block content %}
+<form method="get" class="filter-bar">
+  <div class="filter-grid">
+    <div class="f-search">
+      <label class="form-label" for="filter-q">Search</label>
+      <input type="search" id="filter-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Name, SKU, barcode…">
+    </div>
+    <div class="f-select">
+      <label class="form-label" for="filter-category">Category</label>
+      <select id="filter-category" name="category" class="form-select">
+        <option value="">All categories</option>
+        {% for category in categories %}
+          <option value="{{ category.pk }}" {% if filters.category == category.pk|stringformat:"s" %}selected{% endif %}>{{ category.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="f-select">
+      <label class="form-label" for="filter-supplier">Supplier</label>
+      <select id="filter-supplier" name="supplier" class="form-select">
+        <option value="">All suppliers</option>
+        {% for supplier in suppliers %}
+          <option value="{{ supplier.pk }}" {% if filters.supplier == supplier.pk|stringformat:"s" %}selected{% endif %}>{{ supplier.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="f-select">
+      <label class="form-label" for="filter-status">Status</label>
+      <select id="filter-status" name="status" class="form-select">
+        <option value="">Any status</option>
+        <option value="active" {% if filters.status == "active" %}selected{% endif %}>Active</option>
+        <option value="low" {% if filters.status == "low" %}selected{% endif %}>Low stock</option>
+        <option value="out" {% if filters.status == "out" %}selected{% endif %}>Out of stock</option>
+        <option value="inactive" {% if filters.status == "inactive" %}selected{% endif %}>Inactive</option>
+      </select>
+    </div>
+    <div class="f-select">
+      <label class="form-label" for="filter-sort">Sort</label>
+      <select id="filter-sort" name="sort" class="form-select">
+        <option value="name" {% if filters.sort == "name" %}selected{% endif %}>Name A–Z</option>
+        <option value="-name" {% if filters.sort == "-name" %}selected{% endif %}>Name Z–A</option>
+        <option value="stock" {% if filters.sort == "stock" %}selected{% endif %}>Stock low → high</option>
+        <option value="-stock" {% if filters.sort == "-stock" %}selected{% endif %}>Stock high → low</option>
+        <option value="sku" {% if filters.sort == "sku" %}selected{% endif %}>SKU</option>
+        <option value="newest" {% if filters.sort == "newest" %}selected{% endif %}>Newest first</option>
+      </select>
+    </div>
+    <div class="f-actions">
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1"></i>Apply filters</button>
+      <a href="{% url 'inventory:product_list' %}" class="btn btn-soft btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="panel">
+  {% if products %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Category</th>
+            <th>On hand</th>
+            <th class="text-end">Reorder</th>
+            <th class="text-end">Cost</th>
+            <th class="text-end">Price</th>
+            <th>Supplier</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for product in products %}
+            <tr>
+              <td>
+                <a class="product-cell" href="{% url 'inventory:product_detail' product.pk %}">
+                  <span class="product-avatar"><i class="bi bi-box"></i></span>
+                  <span>
+                    <span class="pname">{{ product.name }}</span>
+                    <span class="psku">{{ product.sku }}{% if not product.is_active %} · inactive{% endif %}</span>
+                  </span>
+                </a>
+              </td>
+              <td><span class="badge-soft slate">{{ product.category.name }}</span></td>
+              <td>{% include "inventory/partials/_stock_badge.html" with product=product %}</td>
+              <td class="text-end num text-muted">{{ product.reorder_level }}</td>
+              <td class="text-end num">{{ product.cost_price|money }}</td>
+              <td class="text-end num">{{ product.unit_price|money }}</td>
+              <td class="text-muted" style="font-size:.8rem;">{{ product.supplier.name|default:"—" }}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <a href="{% url 'inventory:product_detail' product.pk %}" class="btn btn-soft btn-icon btn-sm" title="View product" aria-label="View {{ product.name }}">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="{% url 'inventory:product_update' product.pk %}" class="btn btn-soft btn-icon btn-sm" title="Edit product" aria-label="Edit {{ product.name }}">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <a href="{% url 'inventory:movement_create' %}?product={{ product.pk }}&next=product" class="btn btn-soft btn-icon btn-sm" title="Record stock" aria-label="Record stock for {{ product.name }}">
+                    <i class="bi bi-plus-slash-minus"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "inventory/partials/_pagination.html" %}
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-box-seam"></i></div>
+      <h3>No products found</h3>
+      <p>
+        {% if filters.q or filters.category or filters.supplier or filters.status %}
+          No products match these filters. Try broadening your search.
+        {% else %}
+          Add your first product to start tracking inventory across warehouses.
+        {% endif %}
+      </p>
+      {% if filters.q or filters.category or filters.supplier or filters.status %}
+        <a href="{% url 'inventory:product_list' %}" class="btn btn-soft btn-sm">Clear filters</a>
+      {% else %}
+        <a href="{% url 'inventory:product_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add product</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

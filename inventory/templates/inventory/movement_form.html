@@ -1,0 +1,91 @@
+{% extends "inventory/base.html" %}
+
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<div class="breadcrumbs">
+  <a href="{% url 'inventory:movement_list' %}">Stock movements</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>Record movement</span>
+</div>
+
+<div class="row g-3 g-xl-4">
+  <div class="col-xl-8">
+    <form method="post" class="panel" data-submit-once>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="form-section">
+        <div class="form-section-title">Item &amp; location</div>
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">
+            <i class="bi bi-exclamation-octagon-fill"></i>
+            <span>{{ form.non_field_errors|join:" " }}</span>
+          </div>
+        {% endif %}
+        <div class="row g-2">
+          <div class="col-md-7">
+            {% include "inventory/partials/_field.html" with field=form.product %}
+          </div>
+          <div class="col-md-5">
+            {% include "inventory/partials/_field.html" with field=form.warehouse %}
+          </div>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-title">Movement details</div>
+        <div class="row g-2">
+          <div class="col-md-4">
+            {% include "inventory/partials/_field.html" with field=form.movement_type %}
+          </div>
+          <div class="col-md-4">
+            {% include "inventory/partials/_field.html" with field=form.quantity %}
+          </div>
+          <div class="col-md-4">
+            {% include "inventory/partials/_field.html" with field=form.unit_cost %}
+          </div>
+          <div class="col-12">
+            <div class="movement-hint mb-3" id="movementHint"></div>
+          </div>
+          <div class="col-md-6">
+            {% include "inventory/partials/_field.html" with field=form.occurred_at %}
+          </div>
+          <div class="col-md-6">
+            {% include "inventory/partials/_field.html" with field=form.reference %}
+          </div>
+          <div class="col-12">
+            {% include "inventory/partials/_field.html" with field=form.note %}
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save movement</button>
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-soft">Cancel</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="col-xl-4">
+    <div class="help-card mb-3">
+      <h3><i class="bi bi-info-circle me-1 text-success"></i> How movements work</h3>
+      <ul>
+        <li><strong>Stock in</strong> adds units to the selected warehouse.</li>
+        <li><strong>Stock out</strong> subtracts units and is blocked if the warehouse does not have enough on hand.</li>
+        <li><strong>Adjustment</strong> sets the on-hand balance to the physical count you enter. Use it after a stock take.</li>
+        <li>The <strong>previous</strong> and <strong>resulting</strong> balances are stored with every entry.</li>
+      </ul>
+    </div>
+    <div class="help-card">
+      <h3><i class="bi bi-shield-check me-1 text-success"></i> Audit-safe ledger</h3>
+      <ul>
+        <li>Movements are immutable — they cannot be edited or deleted.</li>
+        <li>Every entry records the responsible user and timestamp.</li>
+        <li>Balances update atomically inside a database transaction.</li>
+        <li>Export the full ledger as CSV from the movements page.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

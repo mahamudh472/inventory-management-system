@@ -1,0 +1,25 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:-change-me-to-a-long-random-string}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}"
+      DJANGO_TIME_ZONE: "${DJANGO_TIME_ZONE:-UTC}"
+      # The container serves plain HTTP; terminate TLS at a reverse proxy and
+      # set these to "True" (plus forward X-Forwarded-Proto) when doing so.
+      DJANGO_SECURE_SSL_REDIRECT: "${DJANGO_SECURE_SSL_REDIRECT:-False}"
+      DJANGO_SESSION_COOKIE_SECURE: "${DJANGO_SESSION_COOKIE_SECURE:-False}"
+      DJANGO_CSRF_COOKIE_SECURE: "${DJANGO_CSRF_COOKIE_SECURE:-False}"
+      DB_ENGINE: "sqlite"
+      DB_NAME: "/app/data/db.sqlite3"
+      SEED_DEMO: "${SEED_DEMO:-1}"
+      GUNICORN_WORKERS: "3"
+    volumes:
+      - stockpilot_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  stockpilot_data:

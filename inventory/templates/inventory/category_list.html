@@ -1,0 +1,60 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:category_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i> Add category</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>All categories</h2>
+      <p>{{ categories|length }} categor{{ categories|length|pluralize:"y,ies" }} used for reporting</p>
+    </div>
+  </div>
+  {% if categories %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Description</th>
+            <th class="text-end">Products</th>
+            <th>Created</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for category in categories %}
+            <tr>
+              <td><span class="product-cell"><span class="product-avatar"><i class="bi bi-tag"></i></span><span><span class="pname">{{ category.name }}</span><span class="psku">#{{ category.pk }}</span></span></span></td>
+              <td class="text-muted" style="font-size:.8rem;max-width:380px;">{{ category.description|default:"—"|truncatechars:110 }}</td>
+              <td class="text-end">
+                <a href="{% url 'inventory:product_list' %}?category={{ category.pk }}" class="badge-soft slate">{{ category.product_count }} product{{ category.product_count|pluralize }}</a>
+              </td>
+              <td class="text-muted" style="font-size:.76rem;">{{ category.created_at|date:"M d, Y" }}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <a href="{% url 'inventory:category_update' category.pk %}" class="btn btn-soft btn-icon btn-sm" title="Edit category"><i class="bi bi-pencil"></i></a>
+                  <form method="post" action="{% url 'inventory:category_delete' category.pk %}" data-confirm="Delete category “{{ category.name }}”? Products must be moved first.">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-soft btn-icon btn-sm" title="Delete category"><i class="bi bi-trash3 text-danger"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-tags"></i></div>
+      <h3>No categories yet</h3>
+      <p>Categories group products so reporting and filtering stay meaningful.</p>
+      <a href="{% url 'inventory:category_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add category</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

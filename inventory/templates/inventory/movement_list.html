@@ -1,0 +1,139 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:export_movements' %}" class="btn btn-soft btn-sm">
+    <i class="bi bi-download me-1"></i> Export CSV
+  </a>
+  <a href="{% url 'inventory:movement_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> Record movement
+  </a>
+{% endblock %}
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<form method="get" class="filter-bar">
+  <div class="row g-2 align-items-end">
+    <div class="col-xl-4 col-md-6">
+      <label class="form-label" for="mv-q">Search</label>
+      <input type="search" id="mv-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Product, SKU, reference, note…">
+    </div>
+    <div class="col-xl-4 col-md-6">
+      <label class="form-label" for="mv-product">Product</label>
+      <select id="mv-product" name="product" class="form-select">
+        <option value="">All products</option>
+        {% for product in products %}
+          <option value="{{ product.pk }}" {% if filters.product == product.pk|stringformat:"s" %}selected{% endif %}>{{ product.name }} ({{ product.sku }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-xl-4 col-md-4">
+      <label class="form-label" for="mv-warehouse">Warehouse</label>
+      <select id="mv-warehouse" name="warehouse" class="form-select">
+        <option value="">All warehouses</option>
+        {% for warehouse in warehouses %}
+          <option value="{{ warehouse.pk }}" {% if filters.warehouse == warehouse.pk|stringformat:"s" %}selected{% endif %}>{{ warehouse.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-xl-3 col-md-4">
+      <label class="form-label" for="mv-type">Type</label>
+      <select id="mv-type" name="type" class="form-select">
+        <option value="">All types</option>
+        {% for value, label in movement_types %}
+          <option value="{{ value }}" {% if filters.type == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-xl-3 col-md-4">
+      <label class="form-label" for="mv-from">From</label>
+      <input type="date" id="mv-from" name="date_from" value="{{ filters.date_from }}" class="form-control">
+    </div>
+    <div class="col-xl-3 col-md-4">
+      <label class="form-label" for="mv-to">To</label>
+      <input type="date" id="mv-to" name="date_to" value="{{ filters.date_to }}" class="form-control">
+    </div>
+    <div class="col-xl-3 col-md-12 d-flex gap-2">
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-funnel me-1"></i>Apply</button>
+      <a href="{% url 'inventory:movement_list' %}" class="btn btn-soft btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="panel">
+  {% if movements %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Product</th>
+            <th>Type</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Balance</th>
+            <th>Warehouse</th>
+            <th class="text-end">Value</th>
+            <th>Recorded by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for movement in movements %}
+            <tr>
+              <td class="num" style="font-size:.78rem;">
+                {{ movement.occurred_at|date:"M d, Y" }}
+                <div class="text-muted" style="font-size:.7rem;">{{ movement.occurred_at|date:"H:i" }}</div>
+              </td>
+              <td>
+                <a class="product-cell" href="{% url 'inventory:product_detail' movement.product.pk %}">
+                  <span class="product-avatar"><i class="bi bi-box"></i></span>
+                  <span>
+                    <span class="pname">{{ movement.product.name }}</span>
+                    <span class="psku">{{ movement.product.sku }}{% if movement.reference %} · {{ movement.reference }}{% endif %}</span>
+                  </span>
+                </a>
+                {% if movement.note %}
+                  <div class="text-muted" style="font-size:.7rem;margin-left:2.9rem;max-width:260px;" title="{{ movement.note }}">
+                    <i class="bi bi-chat-left-text"></i> {{ movement.note|truncatechars:52 }}
+                  </div>
+                {% endif %}
+              </td>
+              <td>{% include "inventory/partials/_movement_badge.html" with movement=movement %}</td>
+              <td class="text-end num">
+                {% if movement.movement_type == "IN" %}
+                  <span class="delta in">+{{ movement.quantity }}</span>
+                {% elif movement.movement_type == "OUT" %}
+                  <span class="delta out">−{{ movement.quantity }}</span>
+                {% else %}
+                  <span class="delta adjust">= {{ movement.resulting_quantity }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end num text-muted">{{ movement.previous_quantity }} → <strong class="text-dark">{{ movement.resulting_quantity }}</strong></td>
+              <td><span class="badge-soft slate">{{ movement.warehouse.code }}</span></td>
+              <td class="text-end num">{{ movement.total_value|money }}</td>
+              <td class="text-muted" style="font-size:.76rem;">{{ movement.created_by.username|default:"System" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "inventory/partials/_pagination.html" %}
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-arrow-left-right"></i></div>
+      <h3>No movements found</h3>
+      <p>
+        {% if has_filters %}
+          No ledger entries match these filters. Try widening the date range or clearing the search.
+        {% else %}
+          The ledger is empty. Record a stock movement to get started.
+        {% endif %}
+      </p>
+      {% if has_filters %}
+        <a href="{% url 'inventory:movement_list' %}" class="btn btn-soft btn-sm">Clear filters</a>
+      {% else %}
+        <a href="{% url 'inventory:movement_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Record movement</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

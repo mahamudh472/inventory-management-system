@@ -1,0 +1,7 @@
+{% if product.total_stock == 0 %}
+  <span class="badge-soft red"><i class="bi bi-x-circle"></i>Out of stock</span>
+{% elif product.is_low_stock %}
+  <span class="badge-soft amber"><i class="bi bi-exclamation-triangle"></i>Low · {{ product.total_stock }}</span>
+{% else %}
+  <span class="badge-soft green"><i class="bi bi-check-circle"></i>{{ product.total_stock }} in stock</span>
+{% endif %}

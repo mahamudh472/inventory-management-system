@@ -1,0 +1,7 @@
+{% if movement.movement_type == "IN" %}
+  <span class="badge-soft green"><i class="bi bi-arrow-down-left"></i>{{ movement.get_movement_type_display }}</span>
+{% elif movement.movement_type == "OUT" %}
+  <span class="badge-soft red"><i class="bi bi-arrow-up-right"></i>{{ movement.get_movement_type_display }}</span>
+{% else %}
+  <span class="badge-soft blue"><i class="bi bi-sliders"></i>{{ movement.get_movement_type_display }}</span>
+{% endif %}

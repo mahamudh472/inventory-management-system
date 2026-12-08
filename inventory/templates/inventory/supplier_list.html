@@ -1,0 +1,65 @@
+{% extends "inventory/base.html" %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:supplier_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i> Add supplier</a>
+{% endblock %}
+
+{% block content %}
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>All suppliers</h2>
+      <p>{{ suppliers|length }} vendor{{ suppliers|length|pluralize }} in the directory</p>
+    </div>
+  </div>
+  {% if suppliers %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Supplier</th>
+            <th>Contact</th>
+            <th class="text-end">Products</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for supplier in suppliers %}
+            <tr>
+              <td>
+                <span class="product-cell">
+                  <span class="product-avatar"><i class="bi bi-truck"></i></span>
+                  <span><span class="pname">{{ supplier.name }}</span><span class="psku">{{ supplier.email|default:"No email on file" }}</span></span>
+                </span>
+              </td>
+              <td style="font-size:.8rem;">
+                {% if supplier.contact_person %}<div>{{ supplier.contact_person }}</div>{% endif %}
+                <span class="text-muted">{{ supplier.phone|default:"—" }}</span>
+              </td>
+              <td class="text-end"><span class="badge-soft slate">{{ supplier.product_count }}</span></td>
+              <td>{% if supplier.is_active %}<span class="badge-soft green">Active</span>{% else %}<span class="badge-soft red">Inactive</span>{% endif %}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <a href="{% url 'inventory:supplier_update' supplier.pk %}" class="btn btn-soft btn-icon btn-sm" title="Edit supplier"><i class="bi bi-pencil"></i></a>
+                  <form method="post" action="{% url 'inventory:supplier_delete' supplier.pk %}" data-confirm="Delete supplier “{{ supplier.name }}”? Its products will remain, without a supplier.">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-soft btn-icon btn-sm" title="Delete supplier"><i class="bi bi-trash3 text-danger"></i></button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-truck"></i></div>
+      <h3>No suppliers yet</h3>
+      <p>Track who supplies each product and keep reorder conversations simple.</p>
+      <a href="{% url 'inventory:supplier_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add supplier</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

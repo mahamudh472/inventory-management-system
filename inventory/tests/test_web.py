@@ -113,6 +113,30 @@ class ProductWebTests(WebTestBase):
         product = Product.objects.get(sku="SKU-777")
         self.assertEqual(product.name, "New Widget")
         self.assertEqual(product.cost_price, Decimal("2.50"))
+        self.assertEqual(
+            product.measure_type, Product.MeasureType.PIECES
+        )
+
+    def test_create_weight_product(self):
+        response = self.client.post(
+            reverse("inventory:product_create"),
+            {
+                "sku": "sku-kg1",
+                "name": "Coffee Beans",
+                "category": self.category.pk,
+                "supplier": self.supplier.pk,
+                "unit": "kg",
+                "measure_type": Product.MeasureType.WEIGHT,
+                "cost_price": "5.00",
+                "unit_price": "9.00",
+                "reorder_level": "3",
+                "is_active": "on",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        product = Product.objects.get(sku="SKU-KG1")
+        self.assertEqual(product.unit, "kg")
+        self.assertEqual(product.measure_type, Product.MeasureType.WEIGHT)
 
     def test_update_product(self):
         response = self.client.post(

@@ -8,7 +8,7 @@ from django.contrib import messages
 from django.contrib.auth.views import LoginView, redirect_to_login
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.paginator import Paginator
-from django.db.models import Count, F, ProtectedError, Q
+from django.db.models import Count, F, ProtectedError, Q, Sum
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -18,6 +18,8 @@ from . import analytics
 from .forms import (
     CategoryForm,
     LoginForm,
+    MemoForm,
+    MemoItemFormSet,
     ProductForm,
     StockMovementForm,
     SupplierForm,
@@ -25,12 +27,13 @@ from .forms import (
 )
 from .models import (
     Category,
+    Memo,
     Product,
     StockMovement,
     Supplier,
     Warehouse,
 )
-from .services import record_stock_movement
+from .services import record_memo, record_stock_movement
 
 
 def staff_required(view_func):
@@ -362,6 +365,148 @@ def movement_create(request):
             "active_nav": "movements",
             "page_title": "Record movement",
             "page_subtitle": "Receive, ship or adjust stock",
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Sales memos
+# ---------------------------------------------------------------------------
+@staff_required
+def memo_list(request):
+    memos = (
+        Memo.objects.select_related("warehouse", "created_by")
+        .annotate(units_total=Sum("items__quantity"), line_count=Count("items"))
+        .order_by("-memo_date", "-id")
+    )
+
+    q = request.GET.get("q", "").strip()
+    if q:
+        memos = memos.filter(
+            Q(number__icontains=q)
+            | Q(customer_name__icontains=q)
+            | Q(customer_phone__icontains=q)
+            | Q(note__icontains=q)
+        )
+
+    page_obj = _paginate(request, memos, 20)
+
+    return render(
+        request,
+        "inventory/memo_list.html",
+        {
+            "page_obj": page_obj,
+            "memos": page_obj.object_list,
+            "filters": {"q": q},
+            "has_filters": bool(q),
+            "active_nav": "memos",
+            "page_title": "Memos",
+            "page_subtitle": "Customer sales memos and stock issues",
+        },
+    )
+
+
+@staff_required
+def memo_create(request):
+    initial = {"memo_date": timezone.localdate()}
+    warehouse_id = request.GET.get("warehouse", "")
+    if warehouse_id.isdigit() and Warehouse.objects.filter(
+        pk=warehouse_id, is_active=True
+    ).exists():
+        initial["warehouse"] = int(warehouse_id)
+
+    form = MemoForm(request.POST or None, initial=initial)
+    formset = MemoItemFormSet(
+        request.POST or None, instance=Memo(), prefix="items"
+    )
+
+    if request.method == "POST" and form.is_valid() and formset.is_valid():
+        items = []
+        for item_form in formset.forms:
+            data = item_form.cleaned_data
+            if not data or data.get("DELETE"):
+                continue
+            product = data.get("product")
+            if not product:
+                continue
+            items.append(
+                {
+                    "product": product,
+                    "measure_type": data.get("measure_type"),
+                    "quantity": data["quantity"],
+                    "unit_price": data["unit_price"],
+                }
+            )
+
+        try:
+            memo = record_memo(
+                customer_name=form.cleaned_data["customer_name"],
+                customer_phone=form.cleaned_data["customer_phone"],
+                customer_address=form.cleaned_data["customer_address"],
+                warehouse=form.cleaned_data["warehouse"],
+                memo_date=form.cleaned_data["memo_date"],
+                note=form.cleaned_data["note"],
+                items=items,
+                user=request.user,
+            )
+        except DjangoValidationError as exc:
+            for message in exc.messages:
+                form.add_error(None, message)
+        else:
+            messages.success(
+                request,
+                f"Memo {memo.number} for {memo.customer_name} was created. "
+                f"Stock was deducted from {memo.warehouse.code}.",
+            )
+            return redirect("inventory:memo_detail", pk=memo.pk)
+
+    products = list(Product.objects.filter(is_active=True).order_by("name"))
+    return render(
+        request,
+        "inventory/memo_form.html",
+        {
+            "form": form,
+            "formset": formset,
+            "price_map": {str(product.pk): str(product.unit_price) for product in products},
+            "unit_map": {str(product.pk): product.unit for product in products},
+            "measure_map": {
+                str(product.pk): product.measure_type for product in products
+            },
+            "product_map": {
+                str(product.pk): {
+                    "name": product.name,
+                    "sku": product.sku,
+                    "price": str(product.unit_price),
+                    "unit": product.unit,
+                    "measure_type": product.measure_type,
+                    "measure_label": product.get_measure_type_display(),
+                }
+                for product in products
+            },
+            "product_count": len(products),
+            "active_nav": "memos",
+            "page_title": "New memo",
+            "page_subtitle": "Issue stock to a customer and print the memo",
+        },
+    )
+
+
+@staff_required
+def memo_detail(request, pk):
+    memo = get_object_or_404(
+        Memo.objects.select_related("warehouse", "created_by").prefetch_related(
+            "items__product"
+        ),
+        pk=pk,
+    )
+    return render(
+        request,
+        "inventory/memo_detail.html",
+        {
+            "memo": memo,
+            "active_nav": "memos",
+            "page_title": memo.number,
+            "page_subtitle": f"Memo for {memo.customer_name}",
         },
     )
 

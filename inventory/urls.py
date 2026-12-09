@@ -15,6 +15,10 @@ urlpatterns = [
     # Movements
     path("movements/", views.movement_list, name="movement_list"),
     path("movements/add/", views.movement_create, name="movement_create"),
+    # Sales memos
+    path("memos/", views.memo_list, name="memo_list"),
+    path("memos/add/", views.memo_create, name="memo_create"),
+    path("memos/<int:pk>/", views.memo_detail, name="memo_detail"),
     # Alerts and reports
     path("low-stock/", views.low_stock, name="low_stock"),
     path("reports/", views.reports, name="reports"),

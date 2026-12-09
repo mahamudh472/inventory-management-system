@@ -1,7 +1,16 @@
 from django.contrib import admin
 from django.db.models import Sum
 
-from .models import Category, Product, StockLevel, StockMovement, Supplier, Warehouse
+from .models import (
+    Category,
+    Memo,
+    MemoItem,
+    Product,
+    StockLevel,
+    StockMovement,
+    Supplier,
+    Warehouse,
+)
 
 
 @admin.register(Category)
@@ -37,12 +46,13 @@ class ProductAdmin(admin.ModelAdmin):
         "name",
         "sku",
         "category",
+        "measure_type",
         "supplier",
         "stock_display",
         "reorder_level",
         "is_active",
     ]
-    list_filter = ["category", "supplier", "is_active"]
+    list_filter = ["category", "supplier", "measure_type", "is_active"]
     search_fields = ["name", "sku", "barcode"]
     list_select_related = ["category", "supplier"]
 
@@ -56,6 +66,59 @@ class ProductAdmin(admin.ModelAdmin):
     @admin.display(description="On hand", ordering="_stock_total")
     def stock_display(self, obj):
         return obj._stock_total or 0
+
+
+class MemoItemInline(admin.TabularInline):
+    model = MemoItem
+    extra = 0
+    can_delete = False
+    readonly_fields = ["product", "measure_type", "quantity", "unit_price", "line_total"]
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Memo)
+class MemoAdmin(admin.ModelAdmin):
+    """Memos are immutable: stock has already moved for their line items."""
+
+    list_display = [
+        "number",
+        "memo_date",
+        "customer_name",
+        "warehouse",
+        "total",
+        "created_by",
+    ]
+    list_filter = ["warehouse", "memo_date"]
+    search_fields = ["number", "customer_name", "customer_phone"]
+    date_hierarchy = "memo_date"
+    list_select_related = ["warehouse", "created_by"]
+    readonly_fields = [
+        "number",
+        "customer_name",
+        "customer_phone",
+        "customer_address",
+        "warehouse",
+        "memo_date",
+        "note",
+        "subtotal",
+        "discount_amount",
+        "total",
+        "created_by",
+        "created_at",
+        "updated_at",
+    ]
+    inlines = [MemoItemInline]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(StockLevel)

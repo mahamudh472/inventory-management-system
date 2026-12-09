@@ -35,6 +35,6 @@
   </div>
 {% elif page_obj.paginator.count %}
   <div class="pagination-wrap">
-    <span class="text-muted" style="font-size:.75rem;">Showing all {{ page_obj.paginator.count }} records</span>
+    <span class="text-muted" style="font-size:.75rem;">Showing all {{ page_obj.paginator.count }} record{{ page_obj.paginator.count|pluralize }}</span>
   </div>
 {% endif %}

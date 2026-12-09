@@ -41,6 +41,9 @@
       <a class="sidebar-link {% if active_nav == 'movements' %}active{% endif %}" href="{% url 'inventory:movement_list' %}">
         <i class="bi bi-arrow-left-right"></i><span>Stock movements</span>
       </a>
+      <a class="sidebar-link {% if active_nav == 'memos' %}active{% endif %}" href="{% url 'inventory:memo_list' %}">
+        <i class="bi bi-receipt"></i><span>Memos</span>
+      </a>
       <a class="sidebar-link {% if active_nav == 'low_stock' %}active{% endif %}" href="{% url 'inventory:low_stock' %}">
         <i class="bi bi-exclamation-triangle"></i><span>Low stock</span>
         {% if low_stock_badge_count %}

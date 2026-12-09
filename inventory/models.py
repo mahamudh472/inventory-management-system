@@ -58,6 +58,10 @@ class Warehouse(TimeStampedModel):
 
 
 class Product(TimeStampedModel):
+    class MeasureType(models.TextChoices):
+        PIECES = "pieces", "Pieces"
+        WEIGHT = "weight", "Weight"
+
     sku = models.CharField(max_length=50, unique=True, db_index=True)
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -73,6 +77,12 @@ class Product(TimeStampedModel):
     )
     barcode = models.CharField(max_length=64, blank=True, db_index=True)
     unit = models.CharField(max_length=20, default="pcs")
+    measure_type = models.CharField(
+        max_length=10,
+        choices=MeasureType.choices,
+        default=MeasureType.PIECES,
+        help_text="How this product is counted when it is sold.",
+    )
     cost_price = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
@@ -145,6 +155,106 @@ class StockLevel(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.product.sku} @ {self.warehouse.code}: {self.quantity}"
+
+
+class Memo(TimeStampedModel):
+    """A customer sales memo (invoice).
+
+    Saving a memo deducts stock for every line item through the stock movement
+    service, so a memo is also a permanent inventory transaction. Memos are
+    immutable after creation, mirroring the movement ledger.
+    """
+
+    number = models.CharField(max_length=32, unique=True, editable=False)
+    customer_name = models.CharField(max_length=180)
+    customer_phone = models.CharField(max_length=40, blank=True)
+    customer_address = models.TextField(blank=True)
+    warehouse = models.ForeignKey(
+        Warehouse, on_delete=models.PROTECT, related_name="memos"
+    )
+    memo_date = models.DateField(default=timezone.localdate)
+    note = models.TextField(blank=True)
+    subtotal = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+    discount_amount = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+    total = models.DecimalField(
+        max_digits=14, decimal_places=2, default=Decimal("0.00")
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="memos",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["-memo_date", "-id"]
+        indexes = [
+            models.Index(fields=["memo_date"], name="memo_date_idx"),
+            models.Index(fields=["customer_name"], name="memo_customer_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(subtotal__gte=0), name="memo_subtotal_gte_0"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(discount_amount__gte=0),
+                name="memo_discount_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(total__gte=0), name="memo_total_gte_0"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.number} · {self.customer_name}"
+
+    @property
+    def total_units(self) -> int:
+        annotated = getattr(self, "units_total", None)
+        if annotated is not None:
+            return int(annotated)
+        return sum(item.quantity for item in self.items.all())
+
+
+class MemoItem(models.Model):
+    """A single product line on a memo, with the price at sale time."""
+
+    memo = models.ForeignKey(Memo, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(
+        Product, on_delete=models.PROTECT, related_name="memo_items"
+    )
+    measure_type = models.CharField(
+        max_length=10,
+        choices=Product.MeasureType.choices,
+        default=Product.MeasureType.PIECES,
+    )
+    quantity = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    line_total = models.DecimalField(max_digits=14, decimal_places=2)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(quantity__gte=1), name="memo_item_qty_gte_1"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(unit_price__gte=0),
+                name="memo_item_price_gte_0",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(line_total__gte=0),
+                name="memo_item_total_gte_0",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantity} × {self.product.sku}"
 
 
 class StockMovement(models.Model):

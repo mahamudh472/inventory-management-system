@@ -1,0 +1,121 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <button type="button" class="btn btn-soft btn-sm" data-print>
+    <i class="bi bi-printer"></i><span class="d-none d-sm-inline ms-1">Print</span>
+  </button>
+  <a href="{% url 'inventory:memo_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg"></i><span class="d-none d-sm-inline ms-1">New memo</span>
+  </a>
+{% endblock %}
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<div class="breadcrumbs no-print">
+  <a href="{% url 'inventory:memo_list' %}">Memos</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>{{ memo.number }}</span>
+</div>
+
+<div class="panel memo-sheet">
+  <div class="memo-head">
+    <div class="memo-brand">
+      <span class="brand-mark"><i class="bi bi-box-seam-fill"></i></span>
+      <div>
+        <strong>{{ app_name }}</strong>
+        <span>Inventory control</span>
+      </div>
+    </div>
+    <div class="memo-stamp">
+      <span class="memo-doc-title">Sales memo</span>
+      <span class="memo-number">{{ memo.number }}</span>
+      <span>{{ memo.memo_date|date:"F d, Y" }}</span>
+    </div>
+  </div>
+
+  <div class="memo-parties">
+    <div>
+      <span class="memo-label">Billed to</span>
+      <div class="memo-party-name">{{ memo.customer_name }}</div>
+      {% if memo.customer_phone %}<div>{{ memo.customer_phone }}</div>{% endif %}
+      {% if memo.customer_address %}
+        <div class="memo-address">{{ memo.customer_address|linebreaksbr }}</div>
+      {% endif %}
+    </div>
+    <div>
+      <span class="memo-label">Issued from</span>
+      <div class="memo-party-name">{{ memo.warehouse.name }}</div>
+      <div>{{ memo.warehouse.code }}</div>
+      {% if memo.warehouse.address %}
+        <div class="memo-address">{{ memo.warehouse.address|linebreaksbr }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table memo-lines align-middle">
+      <thead>
+        <tr>
+          <th style="width:36px;">#</th>
+          <th>Product</th>
+          <th class="d-none d-md-table-cell">SKU</th>
+          <th class="text-end">Qty</th>
+          <th class="text-end d-none d-sm-table-cell">Unit price</th>
+          <th class="text-end">Amount</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in memo.items.all %}
+          <tr>
+            <td class="text-muted">{{ forloop.counter }}</td>
+            <td>
+              <span class="memo-product">{{ item.product.name }}</span>
+              <span class="memo-unit">{{ item.get_measure_type_display }}</span>
+            </td>
+            <td class="text-muted d-none d-md-table-cell">{{ item.product.sku }}</td>
+            <td class="text-end num">{{ item.quantity }} <span class="memo-unit">{{ item.product.unit }}</span></td>
+            <td class="text-end num d-none d-sm-table-cell">{{ item.unit_price|money }}</td>
+            <td class="text-end num fw-semibold">{{ item.line_total|money }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="memo-summary">
+    <div class="memo-note">
+      {% if memo.note %}
+        <span class="memo-label">Note</span>
+        <p>{{ memo.note|linebreaksbr }}</p>
+      {% endif %}
+    </div>
+    <div class="memo-totals-static">
+      <div class="memo-total-row"><span>Subtotal</span><strong>{{ memo.subtotal|money }}</strong></div>
+      {% if memo.discount_amount %}
+        <div class="memo-total-row"><span>Discount</span><strong>−{{ memo.discount_amount|money }}</strong></div>
+      {% endif %}
+      <div class="memo-total-row grand"><span>Total</span><strong>{{ memo.total|money }}</strong></div>
+    </div>
+  </div>
+
+  <div class="memo-foot">
+    <span>
+      Prepared by
+      {% if memo.created_by %}
+        {{ memo.created_by.get_full_name|default:memo.created_by.username }}
+      {% else %}
+        —
+      {% endif %}
+    </span>
+    <span>Stock issued from {{ memo.warehouse.code }} · Ledger reference {{ memo.number }}</span>
+  </div>
+</div>
+
+<div class="memo-actions no-print">
+  <a href="{% url 'inventory:movement_list' %}?q={{ memo.number|urlencode }}" class="btn btn-soft btn-sm">
+    <i class="bi bi-arrow-left-right me-1"></i>View stock movements
+  </a>
+  <span class="text-muted small">This memo is permanent and cannot be edited or deleted.</span>
+</div>
+{% endblock %}

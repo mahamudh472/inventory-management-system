@@ -1,0 +1,120 @@
+{% extends "inventory/base.html" %}
+
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<div class="breadcrumbs">
+  <a href="{% url 'inventory:memo_list' %}">Memos</a>
+  <i class="bi bi-chevron-right"></i>
+  <span>New memo</span>
+</div>
+
+<noscript>
+  <style>
+    .memo-product-search { display: none !important; }
+    .memo-product-native { display: block !important; }
+    .memo-product-menu { display: none !important; }
+  </style>
+</noscript>
+
+<form method="post" class="panel memo-form" data-submit-once id="memoForm" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+
+  <div class="form-section">
+    <div class="form-section-title">Customer</div>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <span>{{ form.non_field_errors|join:" " }}</span>
+      </div>
+    {% endif %}
+
+    <div class="row g-2">
+      <div class="col-md-7">
+        {% include "inventory/partials/_field.html" with field=form.customer_name %}
+      </div>
+      <div class="col-md-5">
+        {% include "inventory/partials/_field.html" with field=form.customer_phone %}
+      </div>
+      <div class="col-12">
+        {% include "inventory/partials/_field.html" with field=form.customer_address %}
+      </div>
+    </div>
+
+    <div class="row g-2 memo-meta-row">
+      <div class="col-md-6">
+        {% include "inventory/partials/_field.html" with field=form.warehouse %}
+      </div>
+      <div class="col-md-6">
+        {% include "inventory/partials/_field.html" with field=form.memo_date %}
+      </div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+      <div class="form-section-title mb-0">Products</div>
+      <button type="button" class="btn btn-soft btn-sm" data-memo-add>
+        <i class="bi bi-plus-lg me-1"></i>Add product
+      </button>
+    </div>
+    <p class="form-text mt-2 mb-3">
+      Type a product name, then pick a suggestion. Stock is deducted from the selected warehouse when you save.
+    </p>
+
+    {% if formset.non_form_errors %}
+      <div class="alert alert-danger">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <span>{{ formset.non_form_errors|join:" " }}</span>
+      </div>
+    {% endif %}
+
+    <table class="table memo-items-table align-middle">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th style="width:92px;">Qty</th>
+          <th style="width:148px;">Measure</th>
+          <th style="width:140px;">Unit price</th>
+          <th class="text-end" style="width:120px;">Amount</th>
+          <th style="width:44px;"></th>
+        </tr>
+      </thead>
+      <tbody id="memoItemsBody">
+        {% for item_form in formset %}
+          {% include "inventory/partials/_memo_item_row.html" with item_form=item_form %}
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <div class="memo-totals">
+      <div class="memo-total-row"><span>Lines</span><strong id="memoLineCount">0</strong></div>
+      <div class="memo-total-row grand"><span>Total</span><strong id="memoTotal">$0.00</strong></div>
+    </div>
+  </div>
+
+  <div class="form-section">
+    <div class="form-section-title">Note</div>
+    {% include "inventory/partials/_field.html" with field=form.note %}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1"></i>Save memo</button>
+    <a href="{% url 'inventory:memo_list' %}" class="btn btn-soft">Cancel</a>
+    <span class="text-muted small ms-auto d-none d-md-inline">
+      <i class="bi bi-lock me-1"></i>Stock is deducted on save; memos cannot be edited later.
+    </span>
+  </div>
+</form>
+
+{{ product_map|json_script:"memo-product-map" }}
+{{ price_map|json_script:"memo-price-map" }}
+{{ unit_map|json_script:"memo-unit-map" }}
+{{ measure_map|json_script:"memo-measure-map" }}
+
+<template id="memoEmptyRow">
+  {% include "inventory/partials/_memo_item_row.html" with item_form=formset.empty_form %}
+</template>
+{% endblock %}

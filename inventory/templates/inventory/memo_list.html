@@ -1,0 +1,81 @@
+{% extends "inventory/base.html" %}
+{% load inventory_extras %}
+
+{% block page_actions %}
+  <a href="{% url 'inventory:memo_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-lg me-1"></i> New memo
+  </a>
+{% endblock %}
+{% block topbar_cta %}{% endblock %}
+
+{% block content %}
+<form method="get" class="filter-bar">
+  <div class="filter-grid">
+    <div class="f-search">
+      <label class="form-label" for="memo-q">Search</label>
+      <input type="search" id="memo-q" name="q" value="{{ filters.q }}" class="form-control" placeholder="Memo number, customer, phone…">
+    </div>
+    <div class="f-actions">
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-search me-1"></i>Search</button>
+      <a href="{% url 'inventory:memo_list' %}" class="btn btn-soft btn-sm">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="panel">
+  {% if memos %}
+    <div class="table-responsive">
+      <table class="table table-clean align-middle">
+        <thead>
+          <tr>
+            <th>Memo</th>
+            <th>Customer</th>
+            <th>Warehouse</th>
+            <th class="text-end">Items</th>
+            <th class="text-end">Qty</th>
+            <th class="text-end">Total</th>
+            <th>Prepared by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for memo in memos %}
+            <tr>
+              <td>
+                <a class="memo-number-link" href="{% url 'inventory:memo_detail' memo.pk %}">{{ memo.number }}</a>
+                <span class="psku d-block">{{ memo.memo_date|date:"M d, Y" }}</span>
+              </td>
+              <td>
+                <span class="pname">{{ memo.customer_name }}</span>
+                <span class="psku d-block">{{ memo.customer_phone|default:"—" }}</span>
+              </td>
+              <td><span class="badge-soft slate">{{ memo.warehouse.code }}</span></td>
+              <td class="text-end num">{{ memo.line_count }}</td>
+              <td class="text-end num">{{ memo.units_total|default:0 }}</td>
+              <td class="text-end num fw-semibold">{{ memo.total|money }}</td>
+              <td class="text-muted" style="font-size:.78rem;">{{ memo.created_by.username|default:"—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% include "inventory/partials/_pagination.html" %}
+  {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-receipt"></i></div>
+      <h3>{% if has_filters %}No memos found{% else %}No memos yet{% endif %}</h3>
+      <p>
+        {% if has_filters %}
+          No memos match “{{ filters.q }}”. Try a different customer or memo number.
+        {% else %}
+          Create a memo to issue products to a customer. Stock is deducted from the chosen warehouse automatically.
+        {% endif %}
+      </p>
+      {% if has_filters %}
+        <a href="{% url 'inventory:memo_list' %}" class="btn btn-soft btn-sm">Clear search</a>
+      {% else %}
+        <a href="{% url 'inventory:memo_create' %}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Create memo</a>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

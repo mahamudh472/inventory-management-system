@@ -1,18 +1,19 @@
 # StockPilot — Inventory Management System
 
-A complete, web-based, multi-warehouse inventory management system built with **Django 6**, **Django REST Framework**, and **Bootstrap 5**. It combines a polished staff workspace with a fully documented REST API and an immutable stock ledger.
+A complete, web-based, multi-warehouse inventory management system built with **Django 6**, **Django REST Framework**, and **Bootstrap 5**. It combines a polished staff workspace, printable customer sales memos, a fully documented REST API, and an immutable stock ledger.
 
 ![StockPilot dashboard](docs/screenshots/dashboard.png)
 
 ## Highlights
 
 **Inventory operations**
-- Product catalogue with SKU, barcode, category, supplier, unit, cost/selling price, reorder level and active flag.
+- Product catalogue with SKU, barcode, category, supplier, unit, measure type (pieces or weight), cost/selling price, reorder level and active flag.
 - Stock balances per warehouse with multi-location support.
 - Immutable stock ledger for **stock in**, **stock out**, and **stock-take adjustments**.
 - Atomic stock updates: outbound movements are rejected when stock is insufficient.
 - Low-stock and out-of-stock detection with suggested order quantities.
 - CSV export of the full movement ledger.
+- Customer sales memos with a type-ahead product picker, multiple product lines, per-line measure type and pricing, automatic `MEMO-YYYY-####` numbering, printable invoices, and atomic stock-out on save.
 
 **Dashboard & reporting**
 - KPI cards for stock value, units on hand, active products and reorder alerts.
@@ -34,7 +35,7 @@ A complete, web-based, multi-warehouse inventory management system built with **
 - Responsive layout with a mobile sidebar and dashboard.
 - Delete protection for records referenced by stock or history.
 - Environment-driven configuration, SQLite by default, PostgreSQL-ready.
-- Docker image, Docker Compose, health check, demo seed command and 54 tests.
+- Docker image, Docker Compose, health check, demo seed command and 88 tests.
 
 <details>
 <summary>More screenshots</summary>
@@ -42,6 +43,12 @@ A complete, web-based, multi-warehouse inventory management system built with **
 | Products | Reports |
 | --- | --- |
 | ![Products](docs/screenshots/products.png) | ![Reports](docs/screenshots/reports.png) |
+
+| Memos | New memo |
+| --- | --- |
+| ![Memos](docs/screenshots/memos.png) | ![New memo](docs/screenshots/memo-form.png) |
+
+![Memo detail](docs/screenshots/memo-detail.png)
 
 ![Login](docs/screenshots/login.png)
 
@@ -101,8 +108,8 @@ python manage.py seed_demo
 
 The seed command creates:
 
-- 5 categories, 3 suppliers and 3 warehouses
-- 18 realistic products across 7 days of movements
+- 6 categories, 3 suppliers and 3 warehouses
+- 20 realistic products across 7 days of movements
 - A staff/superuser account: **`admin` / `admin12345`**
 - Examples of healthy stock, low stock and out-of-stock items
 
@@ -117,6 +124,8 @@ python manage.py runserver
 | URL | Purpose |
 | --- | --- |
 | <http://localhost:8000/> | Staff workspace (redirects to login) |
+| <http://localhost:8000/memos/> | Sales memos |
+| <http://localhost:8000/memos/add/> | Create a memo |
 | <http://localhost:8000/api/docs/> | Swagger UI |
 | <http://localhost:8000/api/redoc/> | ReDoc |
 | <http://localhost:8000/api/schema/> | OpenAPI 3 schema |
@@ -188,11 +197,24 @@ Stock is never edited directly in the web UI or API. Every change goes through `
 
 This gives a complete audit trail and keeps the ledger and on-hand balances consistent. Movement rows cannot be updated or deleted through the API, the web UI, or Django admin.
 
+### Sales memos
+
+Memos use the same single write path. Saving a memo with *N* product lines creates *N* `OUT` movements inside one transaction, all referencing the memo number:
+
+- The memo form starts with customer details, then a type-ahead product picker: type a name or SKU, then pick a suggestion. Quantity, measure, unit price and line total update live.
+- Each product carries a **measure type** — `Pieces` or `Weight` — which is pre-selected on the line and can be overridden for that memo. Quantities are whole numbers and stock is always deducted in the product's stock unit.
+- If any line lacks stock in the chosen warehouse, the memo and every movement are rolled back.
+- Prices default to the product retail price and can be adjusted per line; totals are stored on the memo for a historical record.
+- Memo numbers follow `MEMO-YYYY-####` and are assigned automatically.
+- A memo cannot be edited or deleted after saving, just like the movement ledger. Create a corrective `IN` movement if stock needs to be returned.
+
+The memo model already stores `discount_amount` (and the service supports it); the customer-facing form currently exposes the subtotal and total only, so discount UI can be added without a migration.
+
 A product's reorder level applies to its **total on-hand quantity across all warehouses**. Low-stock alerts use `total <= reorder_level`; out-of-stock is `total == 0`.
 
 Deletion rules:
 
-- Products/categories/warehouses referenced by stock or movements cannot be deleted (`PROTECT`) — deactivate them instead.
+- Products/categories/warehouses referenced by stock, movements or memos cannot be deleted (`PROTECT`) — deactivate them instead.
 - Suppliers can be deleted; their products remain with no supplier (`SET_NULL`).
 
 ---
@@ -240,6 +262,8 @@ Browsable API sessions work as well. The token endpoint is public, and `/api/hea
 
 Movements are immutable: `PATCH`, `PUT` and `DELETE` return `405 Method Not Allowed`.
 
+Sales memos are currently created in the staff workspace only. Their API endpoints can be added on top of `inventory.services.record_memo()` without duplicating stock logic.
+
 ### Example: create a movement
 
 ```bash
@@ -282,20 +306,20 @@ All list endpoints are paginated (`page`, `page_size`; default 20, maximum 100).
 inventory-system/
 ├── config/                 # Django project settings and root URLs
 ├── inventory/
-│   ├── models.py           # Category, Supplier, Warehouse, Product, StockLevel, StockMovement
-│   ├── services.py         # Atomic stock-movement service (single write path)
+│   ├── models.py           # Category, Supplier, Warehouse, Product, StockLevel, StockMovement, Memo, MemoItem
+│   ├── services.py         # Atomic stock-movement and memo services (single write path)
 │   ├── analytics.py        # Dashboard/report aggregations
-│   ├── forms.py            # Web UI forms
+│   ├── forms.py            # Web UI forms and the memo line formset
 │   ├── views.py            # Server-rendered web views
 │   ├── api_views.py        # DRF viewsets and API endpoints
 │   ├── serializers.py      # API serializers and validation
 │   ├── filters.py          # API filtering
 │   ├── permissions.py      # Staff-or-read-only permission
-│   ├── admin.py            # Admin configuration (ledger is read-only)
-│   ├── templates/inventory # Bootstrap templates
+│   ├── admin.py            # Admin configuration (ledger and memos are read-only)
+│   ├── templates/inventory # Bootstrap templates (products, movements, memos…)
 │   ├── templatetags/       # Money, pagination and query-string helpers
 │   ├── management/commands # seed_demo
-│   └── tests/              # Service, API and web tests
+│   └── tests/              # Service, API and web tests (incl. test_memos.py)
 ├── static/                 # App CSS and JavaScript
 ├── docs/screenshots/       # README images
 ├── requirements.txt
@@ -324,6 +348,8 @@ The suite covers:
 - protected deletes
 - every main web page, product/movement forms, CSV export and validation
 - dashboard and valuation endpoints
+- memo numbering, totals, per-line stock deduction, multi-line rollback and discount limits
+- memo create/list/detail pages, duplicate-line validation, measure-type defaults and overrides, search and staff access
 
 Validate the generated OpenAPI schema:
 
@@ -359,10 +385,11 @@ python manage.py seed_demo --reset   # rebuilds demo inventory data (users kept)
 
 ## Scope and extension points
 
-The system deliberately focuses on inventory control rather than purchasing/sales workflows. Natural next steps:
+The system deliberately focuses on inventory control and lightweight sales memos rather than full purchasing/sales workflows. Natural next steps:
 
 - Purchase orders and goods-receipt documents that generate `IN` movements.
-- Sales orders and shipments that generate `OUT` movements.
+- Memo discounts and taxes in the UI (the totals model already supports a discount).
+- Memo cancellation with an automatically linked reversing `IN` movement.
 - Warehouse-to-warehouse transfers (currently modelled as an outbound + inbound pair; a dedicated two-sided transfer service would keep them linked).
 - Barcode scanning in the movement form (the `barcode` field and search are ready).
 - Per-warehouse reorder levels, batch/lot tracking, expiry dates and serial numbers.

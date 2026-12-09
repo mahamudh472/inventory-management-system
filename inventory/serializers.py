@@ -143,6 +143,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "supplier_name",
             "barcode",
             "unit",
+            "measure_type",
             "cost_price",
             "unit_price",
             "reorder_level",

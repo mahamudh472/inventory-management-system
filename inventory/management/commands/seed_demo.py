@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from inventory.models import (
     Category,
+    Memo,
     Product,
     StockLevel,
     StockMovement,
@@ -31,6 +32,7 @@ CATEGORIES = {
     "Office Supplies": "Consumables and stationery for the office.",
     "Networking": "Routers, switches and cabling.",
     "Storage": "External drives, memory cards and flash storage.",
+    "Pantry": "Break-room and pantry supplies sold by weight.",
 }
 
 SUPPLIERS = [
@@ -280,6 +282,32 @@ PRODUCTS = [
         "description": "7200 RPM desktop hard drive for backups.",
         "stock": {"MAIN": 11, "DTN": 3},
     },
+    {
+        "sku": "PAN-001",
+        "name": "Arabica Coffee Beans (1 kg)",
+        "category": "Pantry",
+        "supplier": "Northwind Traders",
+        "cost": "9.50",
+        "price": "18.00",
+        "reorder": 8,
+        "unit": "kg",
+        "measure": "weight",
+        "description": "Whole-bean medium roast for the break room.",
+        "stock": {"MAIN": 24, "DTN": 6},
+    },
+    {
+        "sku": "PAN-002",
+        "name": "Basmati Rice (1 kg)",
+        "category": "Pantry",
+        "supplier": "Northwind Traders",
+        "cost": "1.20",
+        "price": "2.50",
+        "reorder": 20,
+        "unit": "kg",
+        "measure": "weight",
+        "description": "Long-grain basmati rice for office catering.",
+        "stock": {"MAIN": 60, "DTN": 20},
+    },
 ]
 
 # A few outbound movements layered on top of the opening stock.
@@ -327,6 +355,7 @@ class Command(BaseCommand):
             admin.save(update_fields=["is_staff", "is_superuser"])
 
         if options["reset"]:
+            Memo.objects.all().delete()
             StockMovement.objects.all().delete()
             StockLevel.objects.all().delete()
             Product.objects.all().delete()
@@ -365,6 +394,7 @@ class Command(BaseCommand):
                 supplier=suppliers[data["supplier"]],
                 barcode=f"890123{index:06d}",
                 unit=data["unit"],
+                measure_type=data.get("measure", Product.MeasureType.PIECES),
                 cost_price=Decimal(data["cost"]),
                 unit_price=Decimal(data["price"]),
                 reorder_level=data["reorder"],

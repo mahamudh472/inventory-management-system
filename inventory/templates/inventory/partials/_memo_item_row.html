@@ -1,0 +1,46 @@
+<tr class="memo-item-row">
+  <td data-label="Product">
+    {{ item_form.id }}
+    <div class="d-none">{{ item_form.DELETE }}</div>
+    <div class="memo-product-combo" data-product-combo>
+      <input type="text" class="form-control memo-product-search" data-product-search
+             placeholder="Type a product name…" autocomplete="off" spellcheck="false"
+             role="combobox" aria-autocomplete="list" aria-expanded="false"
+             aria-label="Product">
+      <div class="memo-product-menu" data-product-menu role="listbox"></div>
+      <div class="memo-product-native">{{ item_form.product }}</div>
+    </div>
+    {% for error in item_form.product.errors %}
+      <div class="text-danger small mt-1">{{ error }}</div>
+    {% endfor %}
+    <div class="text-danger small mt-1 d-none" data-product-error></div>
+  </td>
+  <td data-label="Qty">
+    {{ item_form.quantity }}
+    <span class="memo-unit-hint" data-unit-hint></span>
+    {% for error in item_form.quantity.errors %}
+      <div class="text-danger small mt-1">{{ error }}</div>
+    {% endfor %}
+  </td>
+  <td data-label="Measure">
+    {{ item_form.measure_type }}
+    {% for error in item_form.measure_type.errors %}
+      <div class="text-danger small mt-1">{{ error }}</div>
+    {% endfor %}
+  </td>
+  <td data-label="Unit price">
+    {{ item_form.unit_price }}
+    {% for error in item_form.unit_price.errors %}
+      <div class="text-danger small mt-1">{{ error }}</div>
+    {% endfor %}
+  </td>
+  <td class="text-end" data-label="Amount">
+    <span class="memo-line-total" data-line-total>—</span>
+  </td>
+  <td class="text-end memo-remove-cell">
+    <button type="button" class="btn btn-soft btn-icon btn-sm" data-memo-remove
+            title="Remove line" aria-label="Remove line">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </td>
+</tr>

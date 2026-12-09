@@ -173,6 +173,7 @@
           <div class="info-row"><span class="k">Category</span><span class="v">{{ product.category.name }}</span></div>
           <div class="info-row"><span class="k">Supplier</span><span class="v">{{ product.supplier.name|default:"—" }}</span></div>
           <div class="info-row"><span class="k">Unit</span><span class="v">{{ product.unit }}</span></div>
+          <div class="info-row"><span class="k">Measure</span><span class="v">{{ product.get_measure_type_display }}</span></div>
           <div class="info-row"><span class="k">Cost price</span><span class="v">{{ product.cost_price|money }}</span></div>
           <div class="info-row"><span class="k">Selling price</span><span class="v">{{ product.unit_price|money }}</span></div>
           <div class="info-row"><span class="k">Status</span><span class="v">{% if product.is_active %}<span class="badge-soft green">Active</span>{% else %}<span class="badge-soft red">Inactive</span>{% endif %}</span></div>
